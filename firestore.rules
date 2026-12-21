@@ -1,0 +1,476 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Helpers
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.activeRole in ['CLIENT', 'PROVIDER', 'DUAL'] &&
+        data.accountStatus in ['ACTIVE', 'BLOCKED_REPUTATION', 'APPEAL_PENDING'] &&
+        data.availability in ['ONLINE', 'BUSY', 'OFFLINE'] &&
+        data.visibility == 'PUBLIC' &&
+        isOptionalString(data, 'businessName', 100) &&
+        isOptionalString(data, 'zoneLabel', 100) &&
+        isOptionalString(data, 'bio', 500) &&
+        isOptionalString(data, 'logoBase64', 200000) &&
+        (!('trades' in data) || isStringList(data.trades, 10)) &&
+        isOptionalNumber(data, 'coverageRadiusKm', 1, 150) &&
+        isOptionalNumber(data, 'approxLat', -90, 90) &&
+        isOptionalNumber(data, 'approxLng', -180, 180) &&
+        isOptionalNumber(data, 'ratingAvg', 0, 5) &&
+        (!('completedReviewsCount' in data) || (data.completedReviewsCount is int && data.completedReviewsCount >= 0)) &&
+        (!('pendingClosureCount' in data) || (data.pendingClosureCount is int && data.pendingClosureCount >= 0)) &&
+        (!('pendingPaymentCount' in data) || (data.pendingPaymentCount is int && data.pendingPaymentCount >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrivateAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'exactAddress', 240) &&
+        isOptionalString(data, 'taxId', 40) &&
+        isOptionalString(data, 'birthDate', 20) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFeedPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.postType in ['PORTFOLIO', 'SERVICE_PACKAGE'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.trade is string && data.trade.size() >= 1 && data.trade.size() <= 50 &&
+        data.currency is string && data.currency.size() == 3 &&
+        data.visibility == 'PUBLIC' &&
+        data.savesCount is int && data.savesCount >= 0 &&
+        isOptionalString(data, 'authorZone', 100) &&
+        isOptionalNumber(data, 'authorRating', 0, 5) &&
+        (!('authorReviewsCount' in data) || (data.authorReviewsCount is int && data.authorReviewsCount >= 0)) &&
+        isOptionalString(data, 'description', 1000) &&
+        isOptionalNumber(data, 'referencePrice', 0, 10000000) &&
+        isOptionalString(data, 'showcaseKey', 40) &&
+        isOptionalString(data, 'imageBase64', 220000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCrmClient(data) {
+      return data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.solvencyFlag in ['SOLVENT', 'PENDING_PAYMENT', 'DISPUTED'] &&
+        data.totalJobs is int && data.totalJobs >= 0 &&
+        isOptionalString(data, 'privateNotes', 1000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJob(data) {
+      return data.clientId is string && data.clientId.size() >= 1 && data.clientId.size() <= 128 &&
+        data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 128 &&
+        data.clientId != data.providerId &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 80 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.clientId in data.memberUids && data.providerId in data.memberUids &&
+        data.trade is string && data.trade.size() >= 1 && data.trade.size() <= 50 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.problemDescription is string && data.problemDescription.size() >= 3 && data.problemDescription.size() <= 1000 &&
+        data.status in [
+          'SOLICITUD_CREADA',
+          'COTIZADO',
+          'EN_PROGRESO',
+          'CONCLUIDO_PENDIENTE_CIERRE',
+          'CERRADO_PAGADO',
+          'PENDIENTE_PAGO',
+          'EN_DISPUTA',
+          'CANCELADO'
+        ] &&
+        data.currency is string && data.currency.size() == 3 &&
+        data.clientReviewed is bool &&
+        data.providerReviewed is bool &&
+        data.clientClosureDone is bool &&
+        data.providerClosureDone is bool &&
+        isOptionalString(data, 'requestPhotoBase64', 220000) &&
+        isOptionalString(data, 'finalEvidenceBase64', 220000) &&
+        isOptionalNumber(data, 'approxLat', -90, 90) &&
+        isOptionalNumber(data, 'approxLng', -180, 180) &&
+        isOptionalString(data, 'exactAddress', 240) &&
+        isOptionalNumber(data, 'agreedAmount', 0, 100000000) &&
+        (!('clientPaymentStatus' in data) || data.clientPaymentStatus == null || data.clientPaymentStatus in ['PAID', 'UNPAID']) &&
+        (!('providerPaymentStatus' in data) || data.providerPaymentStatus == null || data.providerPaymentStatus in ['PAID', 'UNPAID', 'PENDING']) &&
+        isOptionalString(data, 'clientPaymentNotes', 500) &&
+        isOptionalString(data, 'providerPaymentNotes', 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.messageType in ['TEXT', 'IMAGE', 'LOCATION', 'QUOTE_CARD', 'APPOINTMENT_CARD'] &&
+        data.body is string && data.body.size() <= 1000 &&
+        isOptionalString(data, 'imageBase64', 220000) &&
+        isOptionalString(data, 'quoteId', 128) &&
+        isOptionalString(data, 'appointmentId', 128) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidQuote(data) {
+      return data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 128 &&
+        data.clientId is string && data.clientId.size() >= 1 && data.clientId.size() <= 128 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100 &&
+        data.lineItems is list && data.lineItems.size() >= 1 && data.lineItems.size() <= 25 &&
+        data.materialsTotal is number && data.materialsTotal >= 0 &&
+        data.laborTotal is number && data.laborTotal >= 0 &&
+        data.extrasTotal is number && data.extrasTotal >= 0 &&
+        data.grandTotal is number && data.grandTotal > 0 &&
+        data.currency is string && data.currency.size() == 3 &&
+        data.estimatedDays is int && data.estimatedDays >= 1 && data.estimatedDays <= 365 &&
+        data.validityDays is int && data.validityDays >= 1 && data.validityDays <= 90 &&
+        data.status in ['SENT', 'APPROVED', 'REJECTED'] &&
+        isOptionalString(data, 'logoBase64', 180000) &&
+        isOptionalString(data, 'terms', 600) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppointment(data) {
+      return data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.proposedBy is string && data.proposedBy.size() >= 1 && data.proposedBy.size() <= 128 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.appointmentType in ['TECHNICAL_VISIT', 'START_DATE', 'DELIVERY'] &&
+        data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 80 &&
+        data.status in ['PROPOSED', 'CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'] &&
+        isOptionalString(data, 'notes', 400) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.reviewerId is string && data.reviewerId.size() >= 1 && data.reviewerId.size() <= 128 &&
+        data.revieweeId is string && data.revieweeId.size() >= 1 && data.revieweeId.size() <= 128 &&
+        data.reviewerId != data.revieweeId &&
+        data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 80 &&
+        data.reviewerSide in ['CLIENT', 'PROVIDER'] &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.visibility == 'PUBLIC' &&
+        isOptionalString(data, 'comment', 600) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidDispute(data) {
+      return data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.clientId is string && data.providerId is string &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.clientDeclaration in ['PAID', 'UNPAID'] &&
+        data.providerDeclaration in ['PAID', 'UNPAID', 'PENDING'] &&
+        data.status in ['OPEN', 'RESOLVED_PAID', 'RESOLVED_UNPAID'] &&
+        isOptionalString(data, 'evidenceSummary', 600) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppeal(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.reason is string && data.reason.size() >= 20 && data.reason.size() <= 1000 &&
+        data.ratingAtAppeal is number && data.ratingAtAppeal >= 0 && data.ratingAtAppeal <= 5 &&
+        data.reviewsCountAtAppeal is int && data.reviewsCountAtAppeal >= 3 &&
+        data.status == 'PENDING' &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId == request.auth.uid &&
+        data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+        data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        isOptionalString(data, 'details', 600) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidJobTransition(oldStatus, newStatus) {
+      return oldStatus == newStatus ||
+        (oldStatus == 'SOLICITUD_CREADA' && newStatus in ['COTIZADO', 'CANCELADO']) ||
+        (oldStatus == 'COTIZADO' && newStatus in ['EN_PROGRESO', 'SOLICITUD_CREADA', 'CANCELADO']) ||
+        (oldStatus == 'EN_PROGRESO' && newStatus in ['CONCLUIDO_PENDIENTE_CIERRE', 'CANCELADO']) ||
+        (oldStatus == 'CONCLUIDO_PENDIENTE_CIERRE' && newStatus in ['CERRADO_PAGADO', 'PENDIENTE_PAGO', 'EN_DISPUTA']) ||
+        (oldStatus == 'PENDIENTE_PAGO' && newStatus in ['CERRADO_PAGADO', 'EN_DISPUTA']);
+    }
+
+    // ------------------------------------------------------------------
+    // Collections
+    // ------------------------------------------------------------------
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().accountStatus == 'ACTIVE' &&
+        isValidPublicProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Profile owner edits public profile & availability (cannot self-unblock BLOCKED_REPUTATION)
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'businessName', 'activeRole', 'trades', 'zoneLabel', 'bio',
+              'logoBase64', 'availability', 'coverageRadiusKm', 'approxLat', 'approxLng',
+              'pendingClosureCount', 'pendingPaymentCount', 'accountStatus', 'updatedAt'
+            ]) &&
+            (incoming().availability != 'ONLINE' || incoming().accountStatus == 'ACTIVE') &&
+            (incoming().accountStatus == existing().accountStatus ||
+              (existing().accountStatus == 'BLOCKED_REPUTATION' && incoming().accountStatus == 'APPEAL_PENDING'))
+          ) ||
+          // Action 2: Verified job closure updates peer reputation aggregate & < 3.0 lock
+          (request.auth.uid != userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'ratingAvg', 'completedReviewsCount', 'accountStatus', 'availability',
+              'pendingClosureCount', 'pendingPaymentCount', 'updatedAt'
+            ]) &&
+            (incoming().availability == 'OFFLINE' || incoming().availability == existing().availability) &&
+            (incoming().accountStatus == existing().accountStatus ||
+              (incoming().accountStatus == 'BLOCKED_REPUTATION' &&
+                incoming().completedReviewsCount >= 3 &&
+                incoming().ratingAvg < 3.0 &&
+                incoming().availability == 'OFFLINE'))
+          )
+        );
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) &&
+        request.auth.uid == userId && incoming().userId == request.auth.uid && isValidPrivateAccount(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && isValidId(docId) &&
+        request.auth.uid == userId && isValidPrivateAccount(incoming()) &&
+        incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/favorites/{postId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(postId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(postId) &&
+        request.auth.uid == userId && incoming().postId == postId && isValidTimestamp(incoming().savedAt);
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(postId) && request.auth.uid == userId;
+    }
+
+    match /users/{providerUid}/crm_clients/{clientUid} {
+      allow get: if isSignedIn() && isValidId(providerUid) && isValidId(clientUid) && request.auth.uid == providerUid;
+      allow list: if isSignedIn() && request.auth.uid == providerUid;
+      allow create: if isSignedIn() && isValidId(providerUid) && isValidId(clientUid) &&
+        request.auth.uid == providerUid && incoming().clientUid == clientUid && isValidCrmClient(incoming());
+      allow update: if isSignedIn() && isValidId(providerUid) && isValidId(clientUid) &&
+        request.auth.uid == providerUid && isValidCrmClient(incoming()) &&
+        incoming().clientUid == existing().clientUid && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(providerUid) && isValidId(clientUid) && request.auth.uid == providerUid;
+    }
+
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn() && resource.data.visibility == 'PUBLIC';
+      allow create: if isSignedIn() && isValidId(postId) &&
+        incoming().authorId == request.auth.uid &&
+        isValidFeedPost(incoming()) &&
+        get(/databases/$(database)/documents/public_profiles/$(request.auth.uid)).data.accountStatus == 'ACTIVE';
+      allow update: if isSignedIn() && isValidId(postId) &&
+        isValidFeedPost(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt && (
+          (request.auth.uid == existing().authorId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'trade', 'referencePrice', 'currency',
+              'imageBase64', 'showcaseKey', 'authorRating', 'authorReviewsCount', 'updatedAt'
+            ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['savesCount', 'updatedAt']) &&
+            (incoming().savesCount == existing().savesCount + 1 ||
+              incoming().savesCount == existing().savesCount - 1))
+        );
+      allow delete: if isSignedIn() && isValidId(postId) && request.auth.uid == existing().authorId;
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() && isValidId(jobId) &&
+        incoming().clientId == request.auth.uid &&
+        incoming().status == 'SOLICITUD_CREADA' &&
+        incoming().clientReviewed == false &&
+        incoming().providerReviewed == false &&
+        incoming().clientClosureDone == false &&
+        incoming().providerClosureDone == false &&
+        isValidJob(incoming()) &&
+        get(/databases/$(database)/documents/public_profiles/$(request.auth.uid)).data.accountStatus == 'ACTIVE' &&
+        get(/databases/$(database)/documents/public_profiles/$(incoming().providerId)).data.accountStatus == 'ACTIVE';
+
+      allow update: if isSignedIn() && isValidId(jobId) &&
+        request.auth.uid in existing().memberUids &&
+        isValidJob(incoming()) &&
+        incoming().clientId == existing().clientId &&
+        incoming().providerId == existing().providerId &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        !(existing().status in ['CERRADO_PAGADO', 'CANCELADO']) &&
+        isValidJobTransition(existing().status, incoming().status) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'agreedAmount', 'exactAddress', 'finalEvidenceBase64',
+          'clientPaymentStatus', 'providerPaymentStatus',
+          'clientPaymentNotes', 'providerPaymentNotes',
+          'clientReviewed', 'providerReviewed',
+          'clientClosureDone', 'providerClosureDone', 'updatedAt'
+        ]);
+    }
+
+    match /jobs/{jobId}/messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(jobId) && isValidId(messageId) &&
+        request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(jobId) && isValidId(messageId) &&
+        incoming().jobId == jobId &&
+        incoming().senderId == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        isValidMessage(incoming()) &&
+        request.auth.uid in get(/databases/$(database)/documents/jobs/$(jobId)).data.memberUids;
+    }
+
+    match /jobs/{jobId}/quotes/{quoteId} {
+      allow get: if isSignedIn() && isValidId(jobId) && isValidId(quoteId) &&
+        request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(jobId) && isValidId(quoteId) &&
+        incoming().jobId == jobId &&
+        incoming().providerId == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().status == 'SENT' &&
+        isValidQuote(incoming()) &&
+        get(/databases/$(database)/documents/public_profiles/$(request.auth.uid)).data.accountStatus == 'ACTIVE';
+      allow update: if isSignedIn() && isValidId(jobId) && isValidId(quoteId) &&
+        request.auth.uid == existing().clientId &&
+        existing().status == 'SENT' &&
+        incoming().status in ['APPROVED', 'REJECTED'] &&
+        isValidQuote(incoming()) &&
+        incoming().providerId == existing().providerId &&
+        incoming().clientId == existing().clientId &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    match /jobs/{jobId}/appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(jobId) && isValidId(appointmentId) &&
+        request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(jobId) && isValidId(appointmentId) &&
+        incoming().jobId == jobId &&
+        incoming().proposedBy == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        isValidAppointment(incoming());
+      allow update: if isSignedIn() && isValidId(jobId) && isValidId(appointmentId) &&
+        request.auth.uid in existing().memberUids &&
+        isValidAppointment(incoming()) &&
+        incoming().proposedBy == existing().proposedBy &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dateLabel', 'notes', 'updatedAt']);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId);
+      allow list: if isSignedIn() && resource.data.visibility == 'PUBLIC';
+      allow create: if isSignedIn() && isValidId(reviewId) &&
+        reviewId == (incoming().jobId + '_' + request.auth.uid) &&
+        incoming().reviewerId == request.auth.uid &&
+        isValidReview(incoming()) &&
+        request.auth.uid in get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.memberUids;
+      allow update, delete: if false;
+    }
+
+    match /disputes/{disputeId} {
+      allow get: if isSignedIn() && isValidId(disputeId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(disputeId) &&
+        disputeId == incoming().jobId &&
+        request.auth.uid in incoming().memberUids &&
+        isValidDispute(incoming());
+      allow update: if isSignedIn() && isValidId(disputeId) &&
+        request.auth.uid in existing().memberUids &&
+        existing().status == 'OPEN' &&
+        isValidDispute(incoming()) &&
+        incoming().jobId == existing().jobId &&
+        incoming().clientId == existing().clientId &&
+        incoming().providerId == existing().providerId &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['clientDeclaration', 'providerDeclaration', 'evidenceSummary', 'updatedAt']);
+    }
+
+    match /appeals/{appealId} {
+      allow get: if isSignedIn() && isValidId(appealId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(appealId) && isValidAppeal(incoming());
+      allow update, delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if false;
+      allow create: if isSignedIn() && isValidId(logId) && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

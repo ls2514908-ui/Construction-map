@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public non-PII profile for ObraLink clients and service providers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "businessName": { "type": "string" },
+        "activeRole": { "type": "string", "enum": ["CLIENT", "PROVIDER", "DUAL"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "BLOCKED_REPUTATION", "APPEAL_PENDING"] },
+        "trades": { "type": "array" },
+        "zoneLabel": { "type": "string" },
+        "bio": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "availability": { "type": "string", "enum": ["ONLINE", "BUSY", "OFFLINE"] },
+        "coverageRadiusKm": { "type": "number" },
+        "approxLat": { "type": "number" },
+        "approxLng": { "type": "number" },
+        "ratingAvg": { "type": "number" },
+        "completedReviewsCount": { "type": "integer" },
+        "pendingClosureCount": { "type": "integer" },
+        "pendingPaymentCount": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "activeRole", "accountStatus", "availability", "visibility", "createdAt", "updatedAt"]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Owner-only PII data split from public profiles.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "exactAddress": { "type": "string" },
+        "taxId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt", "updatedAt"]
+    },
+    "FeedPost": {
+      "title": "FeedPost",
+      "description": "Hybrid portfolio project or priced service package post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorZone": { "type": "string" },
+        "authorRating": { "type": "number" },
+        "authorReviewsCount": { "type": "integer" },
+        "postType": { "type": "string", "enum": ["PORTFOLIO", "SERVICE_PACKAGE"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "trade": { "type": "string" },
+        "referencePrice": { "type": "number" },
+        "currency": { "type": "string" },
+        "showcaseKey": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "savesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "postType", "title", "trade", "currency", "visibility", "savesCount", "createdAt", "updatedAt"]
+    },
+    "FavoritePost": {
+      "title": "FavoritePost",
+      "description": "Saved feed post reference for a user.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "savedAt"]
+    },
+    "CrmClient": {
+      "title": "CrmClient",
+      "description": "Provider-private lightweight CRM entry per client.",
+      "type": "object",
+      "properties": {
+        "clientUid": { "type": "string" },
+        "clientName": { "type": "string" },
+        "privateNotes": { "type": "string" },
+        "solvencyFlag": { "type": "string", "enum": ["SOLVENT", "PENDING_PAYMENT", "DISPUTED"] },
+        "totalJobs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientUid", "clientName", "solvencyFlag", "totalJobs", "createdAt", "updatedAt"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Strict FSM service request/job between client and provider.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "providerName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "trade": { "type": "string" },
+        "title": { "type": "string" },
+        "problemDescription": { "type": "string" },
+        "requestPhotoBase64": { "type": "string" },
+        "finalEvidenceBase64": { "type": "string" },
+        "approxLat": { "type": "number" },
+        "approxLng": { "type": "number" },
+        "exactAddress": { "type": "string" },
+        "status": { "type": "string", "enum": ["SOLICITUD_CREADA", "COTIZADO", "EN_PROGRESO", "CONCLUIDO_PENDIENTE_CIERRE", "CERRADO_PAGADO", "PENDIENTE_PAGO", "EN_DISPUTA", "CANCELADO"] },
+        "agreedAmount": { "type": "number" },
+        "currency": { "type": "string" },
+        "clientPaymentStatus": { "type": "string", "enum": ["PAID", "UNPAID"] },
+        "providerPaymentStatus": { "type": "string", "enum": ["PAID", "UNPAID", "PENDING"] },
+        "clientPaymentNotes": { "type": "string" },
+        "providerPaymentNotes": { "type": "string" },
+        "clientReviewed": { "type": "boolean" },
+        "providerReviewed": { "type": "boolean" },
+        "clientClosureDone": { "type": "boolean" },
+        "providerClosureDone": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "providerId", "clientName", "providerName", "memberUids", "trade", "title", "problemDescription", "status", "currency", "clientReviewed", "providerReviewed", "clientClosureDone", "providerClosureDone", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time message inside a job conversation.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "messageType": { "type": "string", "enum": ["TEXT", "IMAGE", "LOCATION", "QUOTE_CARD", "APPOINTMENT_CARD"] },
+        "body": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "quoteId": { "type": "string" },
+        "appointmentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "senderId", "senderName", "memberUids", "messageType", "body", "createdAt"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Editable quotation sheet inside job chat.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "businessName": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "lineItems": { "type": "array" },
+        "materialsTotal": { "type": "number" },
+        "laborTotal": { "type": "number" },
+        "extrasTotal": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "currency": { "type": "string" },
+        "estimatedDays": { "type": "integer" },
+        "validityDays": { "type": "integer" },
+        "terms": { "type": "string" },
+        "status": { "type": "string", "enum": ["SENT", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "providerId", "clientId", "memberUids", "businessName", "lineItems", "materialsTotal", "laborTotal", "extrasTotal", "grandTotal", "currency", "estimatedDays", "validityDays", "status", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Technical visit, start date, or delivery appointment.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "proposedBy": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "appointmentType": { "type": "string", "enum": ["TECHNICAL_VISIT", "START_DATE", "DELIVERY"] },
+        "dateLabel": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PROPOSED", "CONFIRMED", "RESCHEDULED", "COMPLETED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "proposedBy", "memberUids", "appointmentType", "dateLabel", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Immutable verified review tied to a completed job.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "reviewerId": { "type": "string" },
+        "revieweeId": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "reviewerSide": { "type": "string", "enum": ["CLIENT", "PROVIDER"] },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "reviewerId", "revieweeId", "reviewerName", "reviewerSide", "rating", "visibility", "createdAt"]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "Auditable payment contradiction record.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "clientDeclaration": { "type": "string", "enum": ["PAID", "UNPAID"] },
+        "providerDeclaration": { "type": "string", "enum": ["PAID", "UNPAID", "PENDING"] },
+        "evidenceSummary": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED_PAID", "RESOLVED_UNPAID"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "clientId", "providerId", "memberUids", "clientDeclaration", "providerDeclaration", "status", "createdAt", "updatedAt"]
+    },
+    "Appeal": {
+      "title": "Appeal",
+      "description": "Support review appeal for BLOCKED_REPUTATION accounts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reason": { "type": "string" },
+        "ratingAtAppeal": { "type": "number" },
+        "reviewsCountAtAppeal": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "reason", "ratingAtAppeal", "reviewsCountAtAppeal", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail for FSM transitions and reputation locks.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "entityType", "entityId", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/public_profiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public non-PII marketplace profiles." },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/PrivateAccount" }, "description": "Owner-only PII record." },
+    "/users/{userId}/favorites/{postId}": { "schema": { "$ref": "#/entities/FavoritePost" }, "description": "User saved posts." },
+    "/users/{providerUid}/crm_clients/{clientUid}": { "schema": { "$ref": "#/entities/CrmClient" }, "description": "Provider-private CRM clients." },
+    "/posts/{postId}": { "schema": { "$ref": "#/entities/FeedPost" }, "description": "Hybrid visual feed and priced service packages." },
+    "/jobs/{jobId}": { "schema": { "$ref": "#/entities/Job" }, "description": "Jobs with strict FSM and double confirmation." },
+    "/jobs/{jobId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Real-time job chat messages." },
+    "/jobs/{jobId}/quotes/{quoteId}": { "schema": { "$ref": "#/entities/Quote" }, "description": "Interactive quotation sheets inside chat." },
+    "/jobs/{jobId}/appointments/{appointmentId}": { "schema": { "$ref": "#/entities/Appointment" }, "description": "Scheduled visits and milestones." },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Immutable verified reviews linked to jobs." },
+    "/disputes/{disputeId}": { "schema": { "$ref": "#/entities/Dispute" }, "description": "Payment contradiction dispute records." },
+    "/appeals/{appealId}": { "schema": { "$ref": "#/entities/Appeal" }, "description": "Reputation block appeal requests." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable system audit logs." }
+  }
+}

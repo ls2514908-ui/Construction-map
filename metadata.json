@@ -1,0 +1,8 @@
+{
+  "name": "Remix ObraLink",
+  "description": "Marketplace geolocalizado que conecta contratistas, arquitectos y oficios con clientes mediante mapa en tiempo real, feed visual, chat con hoja de cotización y agenda, reputación automática y cierre con doble confirmación de pago.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

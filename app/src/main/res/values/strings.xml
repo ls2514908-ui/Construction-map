@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">ConstruRed</string>
+    <string name="tagline">Contratistas, arquitectos y oficios verificados cerca de ti</string>
+    <string name="sign_in_google">Continuar con Google</string>
+    <string name="nav_feed">Feed</string>
+    <string name="nav_map">Mapa</string>
+    <string name="nav_jobs">Trabajos</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="closure_banner_title">Cierre obligatorio pendiente</string>
+    <string name="closure_banner_subtitle">Completa evidencia, calificación y estado de pago para desbloquear tu cuenta.</string>
+    <string name="blocked_banner_title">Cuenta bloqueada por reputación (&lt; 3.0)</string>
+    <string name="blocked_banner_subtitle">Publicar, cotizar, aparecer en el mapa y contratar están deshabilitados hasta resolver tu apelación.</string>
+</resources>
